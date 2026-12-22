@@ -14,10 +14,13 @@
   .btn.alt{background:#fff;color:#7b1e2b;border:1px solid #7b1e2b}
   .code{font-family:monospace;background:#fff3e2;padding:.15rem .5rem;border-radius:6px}
   ol{line-height:1.7}
+  .hero{max-width:420px;width:100%;border-radius:16px;box-shadow:0 4px 18px rgba(123,30,43,.18);margin-bottom:1.4rem}
   footer{margin-top:2.5rem;color:#8a5a3b;font-style:italic}
 </style>
 </head>
 <body>
+<img class="hero" id="couple" alt="Rahul and Shinjini">
+<script>fetch("couple.jpg").then(r=>r.text()).then(b=>{document.getElementById("couple").src="data:image/jpeg;base64,"+b.trim();});</script>
 <h1>Thank You!</h1>
 <p class="sub">Thank you for celebrating with us and making our wedding so special.<br>— Rahul &amp; Shinjini</p>
 
