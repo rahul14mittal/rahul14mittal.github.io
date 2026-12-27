@@ -67,12 +67,11 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:0 16px 34px;f
 <header>
   <h1>Rahul <span class="amp">&amp;</span> Shinjini</h1>
   <p>Browse all photos and videos by event</p>
-  <p style="margin-top:10px"><a href="/photos" style="color:var(--maroon);border:1px solid var(--gold);border-radius:999px;padding:7px 18px;text-decoration:none;font-style:normal;font-size:15px;background:var(--card)">Find your photos — Kwikpic &amp; Google Photos links →</a></p>
   <div class="rule"></div>
 </header>
 <div class="toolbar">
   <nav class="crumbs" id="crumbs"></nav>
-  <div class="seg" id="filter">
+  <div class="seg" id="filter" hidden>
     <button data-f="p" class="on">Photos</button>
     <button data-f="v">Videos</button>
     <button data-f="all">All</button>
@@ -96,7 +95,7 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:0 16px 34px;f
   <div id="sentinel"></div>
   <div class="empty" id="empty" hidden>Nothing here yet.</div>
 </main>
-<footer id="foot"></footer>
+<footer><p style="margin:0 0 14px"><a href="/photos" style="color:var(--maroon);border:1px solid var(--gold);border-radius:999px;padding:7px 18px;text-decoration:none;font-style:normal;font-size:15px;background:var(--card)">Kwikpic and Pre-wedding albums →</a></p><span id="foot"></span></footer>
 
 <div id="lightbox" role="dialog" aria-label="Photo viewer">
   <button id="lb-close" aria-label="Close">&times;</button>
@@ -117,7 +116,7 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:0 16px 34px;f
 <script>
 const thumb=(id,sz)=>`https://drive.google.com/thumbnail?id=${id}&sz=w${sz}`;
 const STAR_API=''; // set to the Apps Script web-app URL for collective sync
-let ROOT=null, current=null, filter='p', query='', starredMode=false;
+let ROOT=null, current=null, filter='all', query='', starredMode=false;
 let stars=JSON.parse(localStorage.getItem('rkj-stars')||'{}');
 let people=null, peopleMode=false, currentPerson=null;
 let peopleFolder='', folderPerson='';
@@ -407,6 +406,17 @@ $('lb-stage').addEventListener('touchend',e=>{
 
 fetch('manifest.json').then(r=>r.json()).then(d=>{
   ROOT=d.root;
+  // Display structure: Kolkata -> Photos, Raw Social Media -> Videos, no Instagram Reels
+  ROOT.folders=ROOT.folders.flatMap(f=>{
+    if(f.name==='Instagram Reels')return [];
+    if(f.name==='Kolkata'){f.name='Photos';return [f];}
+    if(f.name==='Raw Social Media Content'){f.name='Videos';return [f];}
+    return [f];
+  });
+  // fix paths so breadcrumbs/deep links match display
+  (function fix(node,path){node.path=path;
+    node.folders.forEach(f=>fix(f,path+'/'+f.name));})(ROOT,'');
+  ROOT.photos-=28; ROOT.videos-=28;
   $('foot').textContent=`${ROOT.photos.toLocaleString()} photos · ${ROOT.videos.toLocaleString()} videos · updated ${new Date(d.generated).toLocaleDateString()}`;
   buildIdInfo(ROOT); saveStars(); fromHash(); syncStars('pull'); loadPeople().then(render);
 }).catch(()=>{$('empty').hidden=false;$('empty').textContent='Could not load the photo list. Please refresh.';});
