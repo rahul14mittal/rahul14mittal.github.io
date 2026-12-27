@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RahulKiJini — Photo Viewer</title>
+<meta name="description" content="Browse all Rahul & Shinjini wedding photos, classified by folder.">
+<meta property="og:title" content="RahulKiJini — Photo Viewer">
+<meta property="og:description" content="Browse all Rahul & Shinjini wedding photos, classified by folder.">
+<style>
+:root{--ivory:#faf6ef;--maroon:#6d1a2d;--gold:#c39a3b;--ink:#2b2118;--muted:#8a7a68;--card:#fffdf8;--line:#e7dcc8}
+*{box-sizing:border-box}body{margin:0;background:var(--ivory);color:var(--ink);font-family:Georgia,'Times New Roman',serif}
+header{padding:28px 20px 10px;text-align:center}
+header h1{margin:0;font-size:34px;letter-spacing:.5px;color:var(--maroon);font-weight:normal}
+header h1 .amp{color:var(--gold);font-style:italic}
+header p{margin:6px 0 0;color:var(--muted);font-style:italic}
+.rule{width:120px;height:2px;background:var(--gold);margin:14px auto 0;border-radius:2px}
+.toolbar{position:sticky;top:0;z-index:20;background:rgba(250,246,239,.96);backdrop-filter:blur(4px);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center}
+.crumbs{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:15px}
+.crumbs a{color:var(--maroon);text-decoration:none;cursor:pointer}
+.crumbs a:hover{text-decoration:underline}
+.crumbs .sep{color:var(--gold)}
+.crumbs .cur{font-weight:bold}
+.seg{display:flex;border:1px solid var(--gold);border-radius:999px;overflow:hidden}
+.seg button{border:0;background:transparent;padding:6px 14px;font-family:inherit;font-size:14px;cursor:pointer;color:var(--maroon)}
+.seg button.on{background:var(--maroon);color:var(--ivory)}
+#search{border:1px solid var(--line);border-radius:999px;padding:7px 14px;font-family:inherit;font-size:14px;background:var(--card);min-width:170px}
+#count{color:var(--muted);font-size:14px;font-style:italic}
+main{max-width:1400px;margin:0 auto;padding:18px 14px 60px}
+.albums{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px;margin-bottom:26px}
+.album{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;cursor:pointer;transition:transform .15s,box-shadow .15s}
+.album:hover{transform:translateY(-3px);box-shadow:0 10px 24px rgba(109,26,45,.15)}
+.album img{width:100%;height:180px;object-fit:cover;display:block;background:#eee2cf}
+.album .meta{padding:12px 14px}
+.album .name{font-size:18px;color:var(--maroon)}
+.album .sub{color:var(--muted);font-size:13px;margin-top:3px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+@media(max-width:560px){.grid{grid-template-columns:repeat(3,1fr)}.albums{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}header h1{font-size:27px}}
+.thumb{position:relative;border-radius:10px;overflow:hidden;cursor:pointer;background:#eee2cf;aspect-ratio:1}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .2s}
+.thumb:hover img{transform:scale(1.05)}
+.thumb .badge{position:absolute;right:6px;bottom:6px;background:rgba(43,33,24,.72);color:#fff;font-size:11px;padding:2px 8px;border-radius:999px;font-family:sans-serif}
+.thumb .play{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:34px;text-shadow:0 2px 10px rgba(0,0,0,.6)}
+#sentinel{height:40px}
+.empty{text-align:center;color:var(--muted);font-style:italic;padding:40px 0}
+footer{text-align:center;color:var(--muted);font-size:13px;padding:0 16px 34px;font-style:italic}
+#lightbox{position:fixed;inset:0;background:rgba(20,12,8,.96);z-index:50;display:none;flex-direction:column}
+#lightbox.open{display:flex}
+#lb-stage{flex:1;display:flex;align-items:center;justify-content:center;min-height:0;position:relative}
+#lb-img{max-width:96vw;max-height:calc(100vh - 120px);object-fit:contain;border-radius:6px}
+#lb-frame{width:min(96vw,1100px);height:calc(100vh - 130px);border:0;border-radius:6px;background:#000}
+.lb-nav{position:absolute;top:50%;transform:translateY(-50%);background:rgba(250,246,239,.14);color:#fff;border:0;width:46px;height:64px;font-size:30px;cursor:pointer;border-radius:10px}
+.lb-nav:hover{background:rgba(250,246,239,.3)}
+#lb-prev{left:10px}#lb-next{right:10px}
+#lb-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;padding:12px;color:#f3e9d7;font-size:14px}
+#lb-bar a{color:var(--gold);text-decoration:none;border:1px solid rgba(195,154,59,.6);padding:6px 14px;border-radius:999px}
+#lb-bar a:hover{background:rgba(195,154,59,.2)}
+#lb-close{position:absolute;top:12px;right:14px;background:none;border:0;color:#fff;font-size:32px;cursor:pointer;z-index:2}
+</style>
+</head>
+<body>
+<header>
+  <h1>Rahul <span class="amp">&amp;</span> Shinjini</h1>
+  <p>Every photo, classified by folder</p>
+  <div class="rule"></div>
+</header>
+<div class="toolbar">
+  <nav class="crumbs" id="crumbs"></nav>
+  <div class="seg" id="filter">
+    <button data-f="p" class="on">Photos</button>
+    <button data-f="v">Videos</button>
+    <button data-f="all">All</button>
+  </div>
+  <input id="search" type="search" placeholder="Search filename…">
+  <span id="count"></span>
+</div>
+<main>
+  <section class="albums" id="albums"></section>
+  <section class="grid" id="grid"></section>
+  <div id="sentinel"></div>
+  <div class="empty" id="empty" hidden>Nothing here yet.</div>
+</main>
+<footer id="foot"></footer>
+
+<div id="lightbox" role="dialog" aria-label="Photo viewer">
+  <button id="lb-close" aria-label="Close">&times;</button>
+  <div id="lb-stage">
+    <button class="lb-nav" id="lb-prev" aria-label="Previous">&#8249;</button>
+    <img id="lb-img" alt="">
+    <iframe id="lb-frame" hidden allow="autoplay; fullscreen" allowfullscreen></iframe>
+    <button class="lb-nav" id="lb-next" aria-label="Next">&#8250;</button>
+  </div>
+  <div id="lb-bar">
+    <span id="lb-name"></span><span id="lb-pos"></span>
+    <a id="lb-download" href="#" target="_blank" rel="noopener">Download original</a>
+    <a id="lb-drive" href="#" target="_blank" rel="noopener">Open in Drive</a>
+  </div>
+</div>
+
+<script>
+const thumb=(id,sz)=>`https://drive.google.com/thumbnail?id=${id}&sz=w${sz}`;
+let ROOT=null, current=null, filter='p', query='';
+let visible=[], rendered=0; const BATCH=120;
+const $=id=>document.getElementById(id);
+
+function cover(node){
+  const p=node.media.find(m=>m[2]==='p')||node.media[0];
+  if(p) return p[0];
+  for(const f of node.folders){const c=cover(f); if(c) return c;}
+  return null;
+}
+function findByPath(path){
+  let node=ROOT;
+  for(const part of path.split('/').filter(Boolean)){
+    const next=node.folders.find(f=>f.name===part);
+    if(!next) return ROOT;
+    node=next;
+  }
+  return node;
+}
+function matches(m){
+  if(filter!=='all' && m[2]!==filter) return false;
+  if(query && !m[1].toLowerCase().includes(query)) return false;
+  return true;
+}
+function render(){
+  const path=current.path;
+  const parts=path.split('/').filter(Boolean);
+  let crumb=`<a data-path="">Home</a>`;
+  let acc='';
+  parts.forEach((p,i)=>{acc+='/'+p;
+    crumb+=` <span class="sep">›</span> `+(i===parts.length-1?`<span class="cur">${p}</span>`:`<a data-path="${acc}">${p}</a>`);});
+  $('crumbs').innerHTML=crumb;
+  document.querySelectorAll('#crumbs a').forEach(a=>a.onclick=()=>go(a.dataset.path));
+
+  const albums=$('albums'); albums.innerHTML='';
+  current.folders.forEach(f=>{
+    const c=cover(f);
+    const el=document.createElement('div'); el.className='album';
+    el.innerHTML=`${c?`<img loading="lazy" src="${thumb(c,600)}" alt="">`:''}
+      <div class="meta"><div class="name">${f.name}</div>
+      <div class="sub">${f.photos.toLocaleString()} photos${f.videos?` · ${f.videos.toLocaleString()} videos`:''}</div></div>`;
+    el.onclick=()=>go(f.path);
+    albums.appendChild(el);
+  });
+
+  visible=current.media.filter(matches);
+  rendered=0; $('grid').innerHTML='';
+  $('empty').hidden=visible.length>0||current.folders.length>0;
+  const total=filter==='p'?current.photos:filter==='v'?current.videos:current.photos+current.videos;
+  $('count').textContent=query?`${visible.length.toLocaleString()} matches`:
+    (current.media.length?`${visible.length.toLocaleString()} shown`:`${total.toLocaleString()} inside`);
+  renderBatch();
+}
+function renderBatch(){
+  const grid=$('grid');
+  const slice=visible.slice(rendered,rendered+BATCH);
+  slice.forEach((m,i)=>{
+    const idx=rendered+i;
+    const el=document.createElement('div'); el.className='thumb';
+    el.innerHTML=`<img loading="lazy" src="${thumb(m[0],400)}" alt="${m[1]}">
+      ${m[2]==='v'?'<div class="play">▶</div><span class="badge">video</span>':''}`;
+    el.onclick=()=>openLB(idx);
+    grid.appendChild(el);
+  });
+  rendered+=slice.length;
+}
+new IntersectionObserver(e=>{if(e[0].isIntersecting&&rendered<visible.length)renderBatch();})
+  .observe($('sentinel'));
+
+function go(path){ location.hash='#'+path.split('/').map(encodeURIComponent).join('/'); }
+function fromHash(){
+  const path=decodeURIComponent(location.hash.replace(/^#/,''));
+  current=findByPath(path);
+  window.scrollTo(0,0);
+  render();
+}
+window.addEventListener('hashchange',fromHash);
+
+document.querySelectorAll('#filter button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('#filter button').forEach(x=>x.classList.remove('on'));
+  b.classList.add('on'); filter=b.dataset.f; render();
+});
+let searchTimer;
+$('search').addEventListener('input',e=>{
+  clearTimeout(searchTimer);
+  searchTimer=setTimeout(()=>{query=e.target.value.trim().toLowerCase();render();},200);
+});
+
+/* Lightbox */
+let lbIdx=0;
+function openLB(i){ lbIdx=i; $('lightbox').classList.add('open'); document.body.style.overflow='hidden'; showLB(); }
+function closeLB(){ $('lightbox').classList.remove('open'); document.body.style.overflow='';
+  $('lb-frame').src=''; }
+function showLB(){
+  const m=visible[lbIdx]; if(!m) return;
+  const img=$('lb-img'), frame=$('lb-frame');
+  if(m[2]==='v'){
+    img.hidden=true; frame.hidden=false;
+    frame.src=`https://drive.google.com/file/d/${m[0]}/preview`;
+  }else{
+    frame.hidden=true; frame.src=''; img.hidden=false;
+    img.src=thumb(m[0],1600); img.alt=m[1];
+    // preload neighbours
+    [lbIdx-1,lbIdx+1].forEach(j=>{const n=visible[j];
+      if(n&&n[2]==='p'){const p=new Image();p.src=thumb(n[0],1600);}});
+  }
+  $('lb-name').textContent=m[1];
+  $('lb-pos').textContent=`${lbIdx+1} / ${visible.length}`;
+  $('lb-download').href=`https://drive.google.com/uc?export=download&id=${m[0]}`;
+  $('lb-drive').href=`https://drive.google.com/file/d/${m[0]}/view`;
+}
+const step=d=>{lbIdx=(lbIdx+d+visible.length)%visible.length;showLB();};
+$('lb-prev').onclick=()=>step(-1);
+$('lb-next').onclick=()=>step(1);
+$('lb-close').onclick=closeLB;
+$('lightbox').addEventListener('click',e=>{if(e.target.id==='lightbox'||e.target.id==='lb-stage')closeLB();});
+document.addEventListener('keydown',e=>{
+  if(!$('lightbox').classList.contains('open'))return;
+  if(e.key==='Escape')closeLB();
+  if(e.key==='ArrowLeft')step(-1);
+  if(e.key==='ArrowRight')step(1);
+});
+let touchX=null;
+$('lb-stage').addEventListener('touchstart',e=>touchX=e.touches[0].clientX,{passive:true});
+$('lb-stage').addEventListener('touchend',e=>{
+  if(touchX===null)return;
+  const dx=e.changedTouches[0].clientX-touchX;
+  if(Math.abs(dx)>50)step(dx<0?1:-1);
+  touchX=null;
+},{passive:true});
+
+fetch('manifest.json').then(r=>r.json()).then(d=>{
+  ROOT=d.root;
+  $('foot').textContent=`${ROOT.photos.toLocaleString()} photos · ${ROOT.videos.toLocaleString()} videos · updated ${new Date(d.generated).toLocaleDateString()}`;
+  fromHash();
+}).catch(()=>{$('empty').hidden=false;$('empty').textContent='Could not load the photo list. Please refresh.';});
+</script>
+</body>
+</html>
