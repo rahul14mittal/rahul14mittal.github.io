@@ -115,6 +115,15 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:0 16px 34px;f
 
 <script>
 const thumb=(id,sz)=>`https://drive.google.com/thumbnail?id=${id}&sz=w${sz}`;
+window.retryThumb=(img,id,sz)=>{
+  const n=+(img.dataset.retry||0);
+  if(n>=4)return;
+  img.dataset.retry=n+1;
+  setTimeout(()=>{
+    img.src=n%2===0?`https://lh3.googleusercontent.com/d/${id}=w${sz}`
+                   :`https://drive.google.com/thumbnail?id=${id}&sz=w${sz}&r=${Date.now()}`;
+  },600*(n+1));
+};
 const STAR_API=''; // set to the Apps Script web-app URL for collective sync
 let ROOT=null, current=null, filter='all', query='', starredMode=false;
 let stars=JSON.parse(localStorage.getItem('rkj-stars')||'{}');
@@ -175,7 +184,7 @@ function toggleStar(m){
   syncStars('push',{action:on?'star':'unstar',id:m[0],name:m[1],folder:current.path,by:myName});
   render(); if($('lightbox').classList.contains('open'))showLB();
 }
-let visible=[], rendered=0; const BATCH=120;
+let visible=[], rendered=0; const BATCH=48;
 const $=id=>document.getElementById(id);
 
 function cover(node){
@@ -223,7 +232,7 @@ function render(){
     const albums=$('albums');
     list.forEach(p=>{
       const el=document.createElement('div'); el.className='album person';
-      el.innerHTML=`<div class="crop"><img loading="lazy" src="${thumb(p.rep.file_id,600)}" style="${cropStyle(p.rep)}" alt=""></div>
+      el.innerHTML=`<div class="crop"><img loading="lazy" referrerpolicy="no-referrer" src="${thumb(p.rep.file_id,600)}" onerror="retryThumb(this,'${p.rep.file_id}',600)" style="${cropStyle(p.rep)}" alt=""></div>
         <div class="meta"><button class="rename" title="Name this person">✎</button>
         <div class="name">${personName(p)}</div>
         <div class="sub">${photosInFolder(p,peopleFolder).length} photos${peopleFolder?' in folder':' · '+p.photos.length+' total'}</div></div>`;
@@ -246,7 +255,7 @@ function render(){
   current.folders.forEach(f=>{
     const c=cover(f);
     const el=document.createElement('div'); el.className='album';
-    el.innerHTML=`${c?`<img loading="lazy" src="${thumb(c,600)}" alt="">`:''}
+    el.innerHTML=`${c?`<img loading="lazy" referrerpolicy="no-referrer" src="${thumb(c,600)}" onerror="retryThumb(this,'${c}',600)" alt="">`:''}
       <div class="meta"><div class="name">${f.name}</div>
       <div class="sub">${f.photos.toLocaleString()} photos${f.videos?` · ${f.videos.toLocaleString()} videos`:''}</div></div>`;
     el.onclick=()=>go(f.path);
@@ -282,7 +291,7 @@ function renderBatch(){
   slice.forEach((m,i)=>{
     const idx=rendered+i;
     const el=document.createElement('div'); el.className='thumb';
-    el.innerHTML=`<img loading="lazy" src="${thumb(m[0],400)}" alt="${m[1]}">
+    el.innerHTML=`<img loading="lazy" referrerpolicy="no-referrer" src="${thumb(m[0],400)}" onerror="retryThumb(this,'${m[0]}',400)" alt="${m[1]}">
       <button class="star ${stars[m[0]]?'on':''}" title="Star for album">${stars[m[0]]?'★':'☆'}</button>
       ${m[2]==='v'?'<div class="play">▶</div><span class="badge">video</span>':''}`;
     el.querySelector('.star').onclick=e=>{e.stopPropagation();toggleStar(m);};
