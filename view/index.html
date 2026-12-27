@@ -40,6 +40,8 @@ main{max-width:1400px;margin:0 auto;padding:18px 14px 60px}
 .thumb img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .2s}
 .thumb:hover img{transform:scale(1.05)}
 .thumb .badge{position:absolute;right:6px;bottom:6px;background:rgba(43,33,24,.72);color:#fff;font-size:11px;padding:2px 8px;border-radius:999px;font-family:sans-serif}
+.thumb .star{position:absolute;top:6px;right:6px;width:34px;height:34px;border-radius:50%;border:0;background:rgba(43,33,24,.55);color:#fff;font-size:19px;cursor:pointer;line-height:1;z-index:2}
+.thumb .star.on{background:var(--gold);color:#fff}
 .thumb .play{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:34px;text-shadow:0 2px 10px rgba(0,0,0,.6)}
 #sentinel{height:40px}
 .empty{text-align:center;color:var(--muted);font-style:italic;padding:40px 0}
@@ -73,6 +75,8 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:0 16px 34px;f
     <button data-f="all">All</button>
   </div>
   <input id="search" type="search" placeholder="Search filename…">
+  <button id="starred-btn" style="border:1px solid var(--gold);background:var(--card);color:var(--maroon);border-radius:999px;padding:7px 16px;font-family:inherit;font-size:14px;cursor:pointer">★ Starred <span id="star-count"></span></button>
+  <button id="export-btn" hidden style="border:1px solid var(--gold);background:var(--maroon);color:var(--ivory);border-radius:999px;padding:7px 16px;font-family:inherit;font-size:14px;cursor:pointer">Export filenames</button>
   <span id="count"></span>
 </div>
 <main>
@@ -93,6 +97,7 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:0 16px 34px;f
   </div>
   <div id="lb-bar">
     <span id="lb-name"></span><span id="lb-pos"></span>
+    <a id="lb-star" href="#" style="cursor:pointer">☆ Star</a>
     <a id="lb-download" href="#" target="_blank" rel="noopener">Download original</a>
     <a id="lb-drive" href="#" target="_blank" rel="noopener">Open in Drive</a>
   </div>
@@ -100,7 +105,30 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:0 16px 34px;f
 
 <script>
 const thumb=(id,sz)=>`https://drive.google.com/thumbnail?id=${id}&sz=w${sz}`;
-let ROOT=null, current=null, filter='p', query='';
+const STAR_API=''; // set to the Apps Script web-app URL for collective sync
+let ROOT=null, current=null, filter='p', query='', starredMode=false;
+let stars=JSON.parse(localStorage.getItem('rkj-stars')||'{}');
+let myName=localStorage.getItem('rkj-name')||'';
+function saveStars(){localStorage.setItem('rkj-stars',JSON.stringify(stars));
+  $('star-count').textContent=Object.keys(stars).length?`(${Object.keys(stars).length})`:'';}
+async function syncStars(action,payload){
+  if(!STAR_API)return;
+  try{
+    if(action==='pull'){const r=await fetch(STAR_API);const d=await r.json();
+      stars=d.stars||stars;saveStars();render();}
+    else await fetch(STAR_API,{method:'POST',body:JSON.stringify(payload)});
+  }catch(e){}
+}
+function toggleStar(m){
+  if(!myName){myName=prompt('Your name (so stars are attributed):')||'Guest';
+    localStorage.setItem('rkj-name',myName);}
+  const on=!stars[m[0]];
+  if(on)stars[m[0]]={name:m[1],folder:current.path,by:myName,ts:Date.now()};
+  else delete stars[m[0]];
+  saveStars();
+  syncStars('push',{action:on?'star':'unstar',id:m[0],name:m[1],folder:current.path,by:myName});
+  render(); if($('lightbox').classList.contains('open'))showLB();
+}
 let visible=[], rendered=0; const BATCH=120;
 const $=id=>document.getElementById(id);
 
@@ -145,6 +173,17 @@ function render(){
     albums.appendChild(el);
   });
 
+  if(starredMode){
+    $('albums').innerHTML='';
+    visible=Object.entries(stars).map(([id,v])=>[id,v.name,'p',0,0,v.folder,v.by])
+      .filter(m=>!query||m[1].toLowerCase().includes(query));
+    rendered=0; $('grid').innerHTML='';
+    $('empty').hidden=visible.length>0;
+    $('count').textContent=visible.length?`${visible.length} starred for the album`:'Star photos and they collect here';
+    $('export-btn').hidden=!visible.length;
+    renderBatch(); return;
+  }
+  $('export-btn').hidden=true;
   visible=current.media.filter(matches);
   rendered=0; $('grid').innerHTML='';
   $('empty').hidden=visible.length>0||current.folders.length>0;
@@ -160,7 +199,9 @@ function renderBatch(){
     const idx=rendered+i;
     const el=document.createElement('div'); el.className='thumb';
     el.innerHTML=`<img loading="lazy" src="${thumb(m[0],400)}" alt="${m[1]}">
+      <button class="star ${stars[m[0]]?'on':''}" title="Star for album">${stars[m[0]]?'★':'☆'}</button>
       ${m[2]==='v'?'<div class="play">▶</div><span class="badge">video</span>':''}`;
+    el.querySelector('.star').onclick=e=>{e.stopPropagation();toggleStar(m);};
     el.onclick=()=>openLB(idx);
     grid.appendChild(el);
   });
@@ -182,6 +223,22 @@ document.querySelectorAll('#filter button').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('#filter button').forEach(x=>x.classList.remove('on'));
   b.classList.add('on'); filter=b.dataset.f; render();
 });
+$('starred-btn').onclick=()=>{starredMode=!starredMode;
+  $('starred-btn').style.background=starredMode?'var(--gold)':'var(--card)';
+  render();};
+$('export-btn').onclick=()=>{
+  const byFolder={};
+  Object.values(stars).forEach(v=>{(byFolder[v.folder]=byFolder[v.folder]||[]).push(v);});
+  let txt='RahulKiJini - Starred photos for album\n';
+  Object.keys(byFolder).sort().forEach(f=>{
+    txt+=`\n${f.replace(/^\//,'')} (${byFolder[f].length})\n`;
+    byFolder[f].sort((a,b)=>a.name.localeCompare(b.name))
+      .forEach(v=>txt+=`${v.name}\t(starred by ${v.by})\n`);});
+  const blob=new Blob([txt],{type:'text/plain'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download='starred-photos-for-album.txt';a.click();
+  navigator.clipboard&&navigator.clipboard.writeText(txt);
+};
 let searchTimer;
 $('search').addEventListener('input',e=>{
   clearTimeout(searchTimer);
@@ -206,12 +263,14 @@ function showLB(){
     [lbIdx-1,lbIdx+1].forEach(j=>{const n=visible[j];
       if(n&&n[2]==='p'){const p=new Image();p.src=thumb(n[0],1600);}});
   }
-  $('lb-name').textContent=m[1];
+  $('lb-name').textContent=m[1]+(m[5]?` · ${m[5].replace(/^\//,'')}`:'')+(stars[m[0]]?` · ★ ${stars[m[0]].by}`:'');
+  $('lb-star').textContent=stars[m[0]]?'★ Starred':'☆ Star';
   $('lb-pos').textContent=`${lbIdx+1} / ${visible.length}`;
   $('lb-download').href=`https://drive.google.com/uc?export=download&id=${m[0]}`;
   $('lb-drive').href=`https://drive.google.com/file/d/${m[0]}/view`;
 }
 const step=d=>{lbIdx=(lbIdx+d+visible.length)%visible.length;showLB();};
+$('lb-star').onclick=e=>{e.preventDefault();toggleStar(visible[lbIdx]);};
 $('lb-prev').onclick=()=>step(-1);
 $('lb-next').onclick=()=>step(1);
 $('lb-close').onclick=closeLB;
@@ -234,7 +293,7 @@ $('lb-stage').addEventListener('touchend',e=>{
 fetch('manifest.json').then(r=>r.json()).then(d=>{
   ROOT=d.root;
   $('foot').textContent=`${ROOT.photos.toLocaleString()} photos · ${ROOT.videos.toLocaleString()} videos · updated ${new Date(d.generated).toLocaleDateString()}`;
-  fromHash();
+  saveStars(); fromHash(); syncStars('pull');
 }).catch(()=>{$('empty').hidden=false;$('empty').textContent='Could not load the photo list. Please refresh.';});
 </script>
 </body>
