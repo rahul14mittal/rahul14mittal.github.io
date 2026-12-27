@@ -383,25 +383,35 @@ function showLB(){
   $('lb-download').href=`https://drive.google.com/uc?export=download&id=${m[0]}`;
   $('lb-download').textContent=(m[2]==='p'&&navigator.canShare&&navigator.canShare({files:[new File([''],'x.jpg',{type:'image/jpeg'})]}))
     ?'Save to Photos':'Download original';
+  prefetchOriginal(m);
   $('lb-drive').href=`https://drive.google.com/file/d/${m[0]}/view`;
 }
 const step=d=>{lbIdx=(lbIdx+d+visible.length)%visible.length;showLB();};
+/* Prefetch the original while viewing: iOS only opens the share sheet
+   from a fresh tap, so the file must already be in hand at tap time. */
+let lbFile=null,lbFileId=null,lbFilePromise=null;
+function prefetchOriginal(m){
+  if(!m||m[2]!=='p'||!navigator.share||lbFileId===m[0])return;
+  lbFile=null;lbFileId=m[0];
+  lbFilePromise=fetch(`https://lh3.googleusercontent.com/d/${m[0]}=w0`)
+    .then(r=>{if(!r.ok)throw new Error(r.status);return r.blob();})
+    .then(blob=>{const f=new File([blob],m[1],{type:blob.type||'image/jpeg'});
+      if(lbFileId===m[0])lbFile=f;return f;})
+    .catch(()=>null);
+}
 $('lb-download').onclick=async e=>{
   const m=visible[lbIdx];
   if(!m||m[2]!=='p'||!navigator.share)return; // videos/desktop: normal download
   e.preventDefault();
-  const btn=$('lb-download'),label=btn.textContent;
-  btn.textContent='Preparing…';btn.style.pointerEvents='none';
-  try{
-    const r=await fetch(`https://lh3.googleusercontent.com/d/${m[0]}=w0`);
-    if(!r.ok)throw new Error(r.status);
-    const blob=await r.blob();
-    const file=new File([blob],m[1],{type:blob.type||'image/jpeg'});
-    if(!navigator.canShare({files:[file]}))throw new Error('share unsupported');
-    await navigator.share({files:[file]}); // iOS/Android: "Save Image" -> Photos app
-  }catch(err){
-    if(err&&err.name!=='AbortError')window.open(btn.href,'_blank'); // fallback: Files download
-  }finally{btn.textContent=label;btn.style.pointerEvents='';}
+  const btn=$('lb-download');
+  if(lbFile&&lbFileId===m[0]){
+    try{await navigator.share({files:[lbFile]});}catch(err){} // "Save Image" -> Photos
+    return;
+  }
+  btn.textContent='Preparing…';
+  const f=await lbFilePromise;
+  btn.textContent=f?'Tap again to save':'Download original';
+  if(!f)window.open(btn.href,'_blank');
 };
 $('lb-star').onclick=e=>{e.preventDefault();toggleStar(visible[lbIdx]);};
 $('lb-prev').onclick=()=>step(-1);
