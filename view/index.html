@@ -381,7 +381,7 @@ function showLB(){
   $('lb-star').textContent=stars[m[0]]?'★ Starred':'☆ Star';
   $('lb-pos').textContent=`${lbIdx+1} / ${visible.length}`;
   $('lb-download').href=`https://drive.google.com/uc?export=download&id=${m[0]}`;
-  $('lb-download').textContent=(m[2]==='p'&&navigator.canShare&&navigator.canShare({files:[new File([''],'x.jpg',{type:'image/jpeg'})]}))
+  $('lb-download').textContent=(m[2]==='p'&&navigator.share&&matchMedia('(pointer:coarse)').matches)
     ?'Save to Photos':'Download original';
   prefetchOriginal(m);
   $('lb-drive').href=`https://drive.google.com/file/d/${m[0]}/view`;
@@ -405,6 +405,7 @@ $('lb-download').onclick=async e=>{
   e.preventDefault();
   const btn=$('lb-download');
   if(lbFile&&lbFileId===m[0]){
+    if(navigator.canShare&&!navigator.canShare({files:[lbFile]})){window.open(btn.href,'_blank');return;}
     try{await navigator.share({files:[lbFile]});}catch(err){} // "Save Image" -> Photos
     return;
   }
