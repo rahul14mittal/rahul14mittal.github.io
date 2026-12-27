@@ -80,6 +80,11 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:0 16px 34px;f
   <input id="search" type="search" placeholder="Search filename…">
   <button id="people-btn" style="border:1px solid var(--gold);background:var(--card);color:var(--maroon);border-radius:999px;padding:7px 16px;font-family:inherit;font-size:14px;cursor:pointer">👥 People</button>
   <button id="starred-btn" style="border:1px solid var(--gold);background:var(--card);color:var(--maroon);border-radius:999px;padding:7px 16px;font-family:inherit;font-size:14px;cursor:pointer">★ Starred <span id="star-count"></span></button>
+  <span id="names-tools" hidden>
+    <button id="export-names" style="border:1px solid var(--gold);background:var(--card);color:var(--maroon);border-radius:999px;padding:7px 14px;font-family:inherit;font-size:14px;cursor:pointer">Export names</button>
+    <button id="import-names" style="border:1px solid var(--gold);background:var(--card);color:var(--maroon);border-radius:999px;padding:7px 14px;font-family:inherit;font-size:14px;cursor:pointer">Import names</button>
+    <input id="import-file" type="file" accept=".json,application/json" hidden>
+  </span>
   <button id="export-btn" hidden style="border:1px solid var(--gold);background:var(--maroon);color:var(--ivory);border-radius:999px;padding:7px 16px;font-family:inherit;font-size:14px;cursor:pointer">Export filenames</button>
   <span id="count"></span>
 </div>
@@ -179,6 +184,7 @@ function matches(m){
   return true;
 }
 function render(){
+  $('names-tools').hidden=!peopleMode;
   if(peopleMode && people){
     $('albums').innerHTML=''; $('export-btn').hidden=true;
     if(currentPerson){
@@ -288,6 +294,28 @@ $('people-btn').onclick=async()=>{
   }
   render();
 };
+$('export-names').onclick=()=>{
+  const data={};
+  (people||[]).forEach(p=>{if(peopleNames[p.id])data[p.id]={name:peopleNames[p.id],photos:p.photos.length};});
+  const txt=JSON.stringify(data,null,2);
+  const blob=new Blob([txt],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download='rahulkijini-people-names.json';a.click();
+  navigator.clipboard&&navigator.clipboard.writeText(txt);
+};
+$('import-names').onclick=()=>$('import-file').click();
+$('import-file').addEventListener('change',async e=>{
+  const f=e.target.files[0]; if(!f)return;
+  try{
+    const data=JSON.parse(await f.text());
+    Object.entries(data).forEach(([id,v])=>{
+      const n=typeof v==='string'?v:v.name;
+      if(n)peopleNames[id]=n;});
+    localStorage.setItem('rkj-people-names',JSON.stringify(peopleNames));
+    render(); alert('Names imported: '+Object.keys(data).length);
+  }catch(err){alert('Could not read that file.');}
+  e.target.value='';
+});
 $('starred-btn').onclick=()=>{starredMode=!starredMode;
   $('starred-btn').style.background=starredMode?'var(--gold)':'var(--card)';
   render();};
