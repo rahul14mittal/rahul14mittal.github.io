@@ -80,6 +80,8 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:0 16px 34px;f
   <input id="search" type="search" placeholder="Search filename…">
   <button id="people-btn" style="border:1px solid var(--gold);background:var(--card);color:var(--maroon);border-radius:999px;padding:7px 16px;font-family:inherit;font-size:14px;cursor:pointer">👥 People</button>
   <button id="starred-btn" style="border:1px solid var(--gold);background:var(--card);color:var(--maroon);border-radius:999px;padding:7px 16px;font-family:inherit;font-size:14px;cursor:pointer">★ Starred <span id="star-count"></span></button>
+  <select id="folder-filter" hidden style="border:1px solid var(--line);border-radius:999px;padding:7px 12px;font-family:inherit;font-size:14px;background:var(--card);color:var(--maroon)"></select>
+  <select id="person-filter" hidden style="border:1px solid var(--line);border-radius:999px;padding:7px 12px;font-family:inherit;font-size:14px;background:var(--card);color:var(--maroon)"></select>
   <span id="names-tools" hidden>
     <button id="export-names" style="border:1px solid var(--gold);background:var(--card);color:var(--maroon);border-radius:999px;padding:7px 14px;font-family:inherit;font-size:14px;cursor:pointer">Export names</button>
     <button id="import-names" style="border:1px solid var(--gold);background:var(--card);color:var(--maroon);border-radius:999px;padding:7px 14px;font-family:inherit;font-size:14px;cursor:pointer">Import names</button>
@@ -118,6 +120,20 @@ const STAR_API=''; // set to the Apps Script web-app URL for collective sync
 let ROOT=null, current=null, filter='p', query='', starredMode=false;
 let stars=JSON.parse(localStorage.getItem('rkj-stars')||'{}');
 let people=null, peopleMode=false, currentPerson=null;
+let peopleFolder='', folderPerson='';
+async function loadPeople(){
+  if(people)return;
+  try{people=(await (await fetch('people.json')).json()).people;}
+  catch(e){people=[];}
+  const folders=[...new Set(people.flatMap(p=>p.photos.map(id=>(idInfo[id]||['',''])[1]))).values()].filter(Boolean).sort();
+  $('folder-filter').innerHTML='<option value="">All folders</option>'+
+    folders.map(f=>`<option value="${f}">${f.replace(/^\//,'')}</option>`).join('');
+  $('person-filter').innerHTML='<option value="">All people</option>'+
+    people.map(p=>`<option value="${p.id}">${personName(p)} (${p.photos.length})</option>`).join('');
+}
+function photosInFolder(p,folder){
+  return folder?p.photos.filter(id=>(idInfo[id]||['',''])[1]===folder):p.photos;
+}
 let peopleNames=JSON.parse(localStorage.getItem('rkj-people-names')||'{}');
 let idInfo={};
 function buildIdInfo(node){node.media.forEach(m=>idInfo[m[0]]=[m[1],node.path]);
@@ -185,6 +201,8 @@ function matches(m){
 }
 function render(){
   $('names-tools').hidden=!peopleMode;
+  $('folder-filter').hidden=!peopleMode;
+  $('person-filter').hidden=peopleMode||starredMode||!current.media.length;
   if(peopleMode && people){
     $('albums').innerHTML=''; $('export-btn').hidden=true;
     if(currentPerson){
@@ -192,14 +210,15 @@ function render(){
       $('crumbs').innerHTML=`<a id="back-people">👥 People</a> <span class="sep">›</span> <span class="cur">${personName(p)}</span> <a id="rename-cur" style="cursor:pointer" title="Rename">✎</a>`;
       $('back-people').onclick=()=>{currentPerson=null;render();};
       $('rename-cur').onclick=()=>renamePerson(p);
-      visible=p.photos.map(id=>[id,(idInfo[id]||['photo',''])[0],'p',0,0,(idInfo[id]||['',''])[1]])
+      visible=photosInFolder(p,peopleFolder).map(id=>[id,(idInfo[id]||['photo',''])[0],'p',0,0,(idInfo[id]||['',''])[1]])
         .filter(m=>!query||m[1].toLowerCase().includes(query));
       rendered=0; $('grid').innerHTML=''; $('empty').hidden=visible.length>0;
       $('count').textContent=`${visible.length} photos`;
       renderBatch(); return;
     }
     $('crumbs').innerHTML=`<span class="cur">👥 People</span>`;
-    const list=people.filter(p=>!query||personName(p).toLowerCase().includes(query));
+    const list=people.filter(p=>(!query||personName(p).toLowerCase().includes(query))
+      && photosInFolder(p,peopleFolder).length>0);
     $('count').textContent=`${list.length} people · tap ✎ to name`;
     $('grid').innerHTML=''; visible=[]; $('empty').hidden=list.length>0;
     const albums=$('albums');
@@ -208,7 +227,7 @@ function render(){
       el.innerHTML=`<div class="crop"><img loading="lazy" src="${thumb(p.rep.file_id,600)}" style="${cropStyle(p.rep)}" alt=""></div>
         <div class="meta"><button class="rename" title="Name this person">✎</button>
         <div class="name">${personName(p)}</div>
-        <div class="sub">${p.photos.length} photos</div></div>`;
+        <div class="sub">${photosInFolder(p,peopleFolder).length} photos${peopleFolder?' in folder':' · '+p.photos.length+' total'}</div></div>`;
       el.querySelector('.rename').onclick=e=>{e.stopPropagation();renamePerson(p);};
       el.onclick=()=>{currentPerson=p;window.scrollTo(0,0);render();};
       albums.appendChild(el);
@@ -247,6 +266,10 @@ function render(){
   }
   $('export-btn').hidden=true;
   visible=current.media.filter(matches);
+  if(folderPerson && people){
+    const person=people.find(p=>p.id===folderPerson);
+    if(person){const set=new Set(person.photos); visible=visible.filter(m=>set.has(m[0]));}
+  }
   rendered=0; $('grid').innerHTML='';
   $('empty').hidden=visible.length>0||current.folders.length>0;
   const total=filter==='p'?current.photos:filter==='v'?current.videos:current.photos+current.videos;
@@ -288,12 +311,11 @@ document.querySelectorAll('#filter button').forEach(b=>b.onclick=()=>{
 $('people-btn').onclick=async()=>{
   peopleMode=!peopleMode; currentPerson=null;
   $('people-btn').style.background=peopleMode?'var(--gold)':'var(--card)';
-  if(peopleMode && !people){
-    try{people=(await (await fetch('people.json')).json()).people;}
-    catch(e){people=[];}
-  }
+  if(peopleMode)await loadPeople();
   render();
 };
+$('folder-filter').addEventListener('change',e=>{peopleFolder=e.target.value;render();});
+$('person-filter').addEventListener('change',e=>{folderPerson=e.target.value;render();});
 $('export-names').onclick=()=>{
   const data={};
   (people||[]).forEach(p=>{if(peopleNames[p.id])data[p.id]={name:peopleNames[p.id],photos:p.photos.length};});
@@ -386,7 +408,7 @@ $('lb-stage').addEventListener('touchend',e=>{
 fetch('manifest.json').then(r=>r.json()).then(d=>{
   ROOT=d.root;
   $('foot').textContent=`${ROOT.photos.toLocaleString()} photos · ${ROOT.videos.toLocaleString()} videos · updated ${new Date(d.generated).toLocaleDateString()}`;
-  buildIdInfo(ROOT); saveStars(); fromHash(); syncStars('pull');
+  buildIdInfo(ROOT); saveStars(); fromHash(); syncStars('pull'); loadPeople().then(render);
 }).catch(()=>{$('empty').hidden=false;$('empty').textContent='Could not load the photo list. Please refresh.';});
 </script>
 </body>
