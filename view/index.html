@@ -381,9 +381,28 @@ function showLB(){
   $('lb-star').textContent=stars[m[0]]?'★ Starred':'☆ Star';
   $('lb-pos').textContent=`${lbIdx+1} / ${visible.length}`;
   $('lb-download').href=`https://drive.google.com/uc?export=download&id=${m[0]}`;
+  $('lb-download').textContent=(m[2]==='p'&&navigator.canShare&&navigator.canShare({files:[new File([''],'x.jpg',{type:'image/jpeg'})]}))
+    ?'Save to Photos':'Download original';
   $('lb-drive').href=`https://drive.google.com/file/d/${m[0]}/view`;
 }
 const step=d=>{lbIdx=(lbIdx+d+visible.length)%visible.length;showLB();};
+$('lb-download').onclick=async e=>{
+  const m=visible[lbIdx];
+  if(!m||m[2]!=='p'||!navigator.share)return; // videos/desktop: normal download
+  e.preventDefault();
+  const btn=$('lb-download'),label=btn.textContent;
+  btn.textContent='Preparing…';btn.style.pointerEvents='none';
+  try{
+    const r=await fetch(`https://lh3.googleusercontent.com/d/${m[0]}=w0`);
+    if(!r.ok)throw new Error(r.status);
+    const blob=await r.blob();
+    const file=new File([blob],m[1],{type:blob.type||'image/jpeg'});
+    if(!navigator.canShare({files:[file]}))throw new Error('share unsupported');
+    await navigator.share({files:[file]}); // iOS/Android: "Save Image" -> Photos app
+  }catch(err){
+    if(err&&err.name!=='AbortError')window.open(btn.href,'_blank'); // fallback: Files download
+  }finally{btn.textContent=label;btn.style.pointerEvents='';}
+};
 $('lb-star').onclick=e=>{e.preventDefault();toggleStar(visible[lbIdx]);};
 $('lb-prev').onclick=()=>step(-1);
 $('lb-next').onclick=()=>step(1);
