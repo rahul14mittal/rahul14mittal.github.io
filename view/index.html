@@ -34,6 +34,9 @@ main{max-width:1400px;margin:0 auto;padding:18px 14px 60px}
 .album .meta{padding:12px 14px}
 .album .name{font-size:18px;color:var(--maroon)}
 .album .sub{color:var(--muted);font-size:13px;margin-top:3px}
+.person .crop{width:100%;aspect-ratio:1;overflow:hidden;position:relative;background:#eee2cf}
+.person .crop img{position:absolute;max-width:none}
+.person .rename{float:right;border:0;background:none;cursor:pointer;font-size:16px;color:var(--gold)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
 @media(max-width:560px){.grid{grid-template-columns:repeat(3,1fr)}.albums{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}header h1{font-size:27px}}
 .thumb{position:relative;border-radius:10px;overflow:hidden;cursor:pointer;background:#eee2cf;aspect-ratio:1}
@@ -75,6 +78,7 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:0 16px 34px;f
     <button data-f="all">All</button>
   </div>
   <input id="search" type="search" placeholder="Search filename…">
+  <button id="people-btn" style="border:1px solid var(--gold);background:var(--card);color:var(--maroon);border-radius:999px;padding:7px 16px;font-family:inherit;font-size:14px;cursor:pointer">👥 People</button>
   <button id="starred-btn" style="border:1px solid var(--gold);background:var(--card);color:var(--maroon);border-radius:999px;padding:7px 16px;font-family:inherit;font-size:14px;cursor:pointer">★ Starred <span id="star-count"></span></button>
   <button id="export-btn" hidden style="border:1px solid var(--gold);background:var(--maroon);color:var(--ivory);border-radius:999px;padding:7px 16px;font-family:inherit;font-size:14px;cursor:pointer">Export filenames</button>
   <span id="count"></span>
@@ -108,6 +112,28 @@ const thumb=(id,sz)=>`https://drive.google.com/thumbnail?id=${id}&sz=w${sz}`;
 const STAR_API=''; // set to the Apps Script web-app URL for collective sync
 let ROOT=null, current=null, filter='p', query='', starredMode=false;
 let stars=JSON.parse(localStorage.getItem('rkj-stars')||'{}');
+let people=null, peopleMode=false, currentPerson=null;
+let peopleNames=JSON.parse(localStorage.getItem('rkj-people-names')||'{}');
+let idInfo={};
+function buildIdInfo(node){node.media.forEach(m=>idInfo[m[0]]=[m[1],node.path]);
+  node.folders.forEach(buildIdInfo);}
+function personName(p){return peopleNames[p.id]||('Person '+p.id.slice(1));}
+function renamePerson(p){
+  const n=prompt('Name for this person:',peopleNames[p.id]||'');
+  if(n===null)return;
+  if(n.trim())peopleNames[p.id]=n.trim(); else delete peopleNames[p.id];
+  localStorage.setItem('rkj-people-names',JSON.stringify(peopleNames));
+  syncStars('push',{action:'name',id:p.id,name:peopleNames[p.id]||'',by:myName||'Guest'});
+  render();
+}
+function cropStyle(rep){
+  const [x1,y1,x2,y2]=rep.bbox, W=rep.img_w, H=rep.img_h;
+  const fw=(x2-x1)/W, fh=(y2-y1)/H, pad=1.9;
+  const scale=100/Math.max(fw,fh)/pad;           // % width of container
+  const cx=(x1+x2)/2/W, cy=(y1+y2)/2/H;
+  const imgW=scale, imgH=scale*H/W;
+  return `width:${imgW}%;left:${50-cx*imgW}%;top:${50-cy*imgH*(200/ (200))}%;transform:translateY(0)`;
+}
 let myName=localStorage.getItem('rkj-name')||'';
 function saveStars(){localStorage.setItem('rkj-stars',JSON.stringify(stars));
   $('star-count').textContent=Object.keys(stars).length?`(${Object.keys(stars).length})`:'';}
@@ -153,6 +179,36 @@ function matches(m){
   return true;
 }
 function render(){
+  if(peopleMode && people){
+    $('albums').innerHTML=''; $('export-btn').hidden=true;
+    if(currentPerson){
+      const p=currentPerson;
+      $('crumbs').innerHTML=`<a id="back-people">👥 People</a> <span class="sep">›</span> <span class="cur">${personName(p)}</span> <a id="rename-cur" style="cursor:pointer" title="Rename">✎</a>`;
+      $('back-people').onclick=()=>{currentPerson=null;render();};
+      $('rename-cur').onclick=()=>renamePerson(p);
+      visible=p.photos.map(id=>[id,(idInfo[id]||['photo',''])[0],'p',0,0,(idInfo[id]||['',''])[1]])
+        .filter(m=>!query||m[1].toLowerCase().includes(query));
+      rendered=0; $('grid').innerHTML=''; $('empty').hidden=visible.length>0;
+      $('count').textContent=`${visible.length} photos`;
+      renderBatch(); return;
+    }
+    $('crumbs').innerHTML=`<span class="cur">👥 People</span>`;
+    const list=people.filter(p=>!query||personName(p).toLowerCase().includes(query));
+    $('count').textContent=`${list.length} people · tap ✎ to name`;
+    $('grid').innerHTML=''; visible=[]; $('empty').hidden=list.length>0;
+    const albums=$('albums');
+    list.forEach(p=>{
+      const el=document.createElement('div'); el.className='album person';
+      el.innerHTML=`<div class="crop"><img loading="lazy" src="${thumb(p.rep.file_id,600)}" style="${cropStyle(p.rep)}" alt=""></div>
+        <div class="meta"><button class="rename" title="Name this person">✎</button>
+        <div class="name">${personName(p)}</div>
+        <div class="sub">${p.photos.length} photos</div></div>`;
+      el.querySelector('.rename').onclick=e=>{e.stopPropagation();renamePerson(p);};
+      el.onclick=()=>{currentPerson=p;window.scrollTo(0,0);render();};
+      albums.appendChild(el);
+    });
+    return;
+  }
   const path=current.path;
   const parts=path.split('/').filter(Boolean);
   let crumb=`<a data-path="">Home</a>`;
@@ -223,6 +279,15 @@ document.querySelectorAll('#filter button').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('#filter button').forEach(x=>x.classList.remove('on'));
   b.classList.add('on'); filter=b.dataset.f; render();
 });
+$('people-btn').onclick=async()=>{
+  peopleMode=!peopleMode; currentPerson=null;
+  $('people-btn').style.background=peopleMode?'var(--gold)':'var(--card)';
+  if(peopleMode && !people){
+    try{people=(await (await fetch('people.json')).json()).people;}
+    catch(e){people=[];}
+  }
+  render();
+};
 $('starred-btn').onclick=()=>{starredMode=!starredMode;
   $('starred-btn').style.background=starredMode?'var(--gold)':'var(--card)';
   render();};
@@ -293,7 +358,7 @@ $('lb-stage').addEventListener('touchend',e=>{
 fetch('manifest.json').then(r=>r.json()).then(d=>{
   ROOT=d.root;
   $('foot').textContent=`${ROOT.photos.toLocaleString()} photos · ${ROOT.videos.toLocaleString()} videos · updated ${new Date(d.generated).toLocaleDateString()}`;
-  saveStars(); fromHash(); syncStars('pull');
+  buildIdInfo(ROOT); saveStars(); fromHash(); syncStars('pull');
 }).catch(()=>{$('empty').hidden=false;$('empty').textContent='Could not load the photo list. Please refresh.';});
 </script>
 </body>
