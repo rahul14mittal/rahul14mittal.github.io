@@ -207,6 +207,7 @@ function matches(m){
   if(query && !m[1].toLowerCase().includes(query)) return false;
   return true;
 }
+function setTitle(t){document.title=t?t+' — RahulKiJini':'RahulKiJini — Photo Viewer';}
 function render(){
   $('names-tools').hidden=!peopleMode;
   $('folder-filter').hidden=!peopleMode;
@@ -221,9 +222,11 @@ function render(){
       visible=photosInFolder(p,peopleFolder).map(id=>[id,(idInfo[id]||['photo',''])[0],'p',0,0,(idInfo[id]||['',''])[1]])
         .filter(m=>!query||m[1].toLowerCase().includes(query));
       rendered=0; $('grid').innerHTML=''; $('empty').hidden=visible.length>0;
+      setTitle(personName(p));
       $('count').textContent=`${visible.length} photos`;
       renderBatch(); return;
     }
+    setTitle('People');
     $('crumbs').innerHTML=`<span class="cur">👥 People</span>`;
     const list=people.filter(p=>(!query||personName(p).toLowerCase().includes(query))
       && photosInFolder(p,peopleFolder).length>0);
@@ -242,6 +245,7 @@ function render(){
     });
     return;
   }
+  setTitle(starredMode?'Starred':current.path.split('/').filter(Boolean).join(' › '));
   const path=current.path;
   const parts=path.split('/').filter(Boolean);
   let crumb=`<a data-path="">Home</a>`;
@@ -371,7 +375,7 @@ $('search').addEventListener('input',e=>{
 /* Lightbox */
 let lbIdx=0;
 function openLB(i){ lbIdx=i; $('lightbox').classList.add('open'); document.body.style.overflow='hidden'; showLB(); }
-function closeLB(){ $('lightbox').classList.remove('open'); document.body.style.overflow='';
+function closeLB(){ render(); $('lightbox').classList.remove('open'); document.body.style.overflow='';
   $('lb-frame').src=''; }
 function showLB(){
   const m=visible[lbIdx]; if(!m) return;
@@ -386,6 +390,7 @@ function showLB(){
     [lbIdx-1,lbIdx+1].forEach(j=>{const n=visible[j];
       if(n&&n[2]==='p'){const p=new Image();p.src=thumb(n[0],1600);}});
   }
+  setTitle(m[1]);
   $('lb-name').textContent=m[1]+(m[5]?` · ${m[5].replace(/^\//,'')}`:'')+(stars[m[0]]?` · ★ ${stars[m[0]].by}`:'');
   $('lb-star').textContent=stars[m[0]]?'★ Starred':'☆ Star';
   $('lb-pos').textContent=`${lbIdx+1} / ${visible.length}`;
