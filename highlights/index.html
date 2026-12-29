@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rahul &amp; Shinjini — Wedding Highlights</title>
+<meta name="description" content="Highlights from Rahul and Shinjini's wedding celebrations in Kolkata.">
+<meta property="og:title" content="Rahul &amp; Shinjini — Wedding Highlights">
+<meta property="og:description" content="Mehendi, Sangeet, Haldi Carnival, Baraat, Varmala and Shaadi — our favourite moments.">
+<style>
+:root{--ivory:#faf6ef;--maroon:#6d1a2d;--gold:#c39a3b;--ink:#2b2118;--muted:#8a7a68;--card:#fffdf8;--line:#e7dcc8}
+*{box-sizing:border-box}body{margin:0;background:var(--ivory);color:var(--ink);font-family:Georgia,'Times New Roman',serif}
+header{padding:36px 20px 6px;text-align:center}
+header h1{margin:0;font-size:36px;letter-spacing:.5px;color:var(--maroon);font-weight:normal}
+header h1 .amp{color:var(--gold);font-style:italic}
+header p{margin:8px 0 0;color:var(--muted);font-style:italic}
+.rule{width:120px;height:2px;background:var(--gold);margin:16px auto 0;border-radius:2px}
+nav{position:sticky;top:0;z-index:20;background:rgba(250,246,239,.96);backdrop-filter:blur(4px);border-bottom:1px solid var(--line);padding:10px 12px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+nav a{color:var(--maroon);text-decoration:none;border:1px solid var(--gold);border-radius:999px;padding:6px 14px;font-size:14px}
+nav a:hover{background:var(--maroon);color:var(--ivory)}
+main{max-width:1200px;margin:0 auto;padding:10px 14px 50px}
+section{padding-top:34px}
+section h2{margin:0;text-align:center;font-size:28px;color:var(--maroon);font-weight:normal}
+section .tag{text-align:center;color:var(--gold);font-style:italic;margin:4px 0 18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+@media(max-width:560px){.grid{grid-template-columns:repeat(2,1fr)}}
+.grid figure{margin:0;border-radius:12px;overflow:hidden;cursor:pointer;background:#eee2cf}
+.grid img{width:100%;height:100%;aspect-ratio:4/5;object-fit:cover;display:block;transition:transform .2s}
+.grid figure:hover img{transform:scale(1.03)}
+.empty{text-align:center;color:var(--muted);font-style:italic;padding:26px 0;border:1px dashed var(--line);border-radius:12px}
+footer{text-align:center;padding:26px 20px 44px;color:var(--muted);font-style:italic}
+footer a{color:var(--maroon)}
+#lightbox{position:fixed;inset:0;background:rgba(20,12,8,.94);display:none;align-items:center;justify-content:center;z-index:50;flex-direction:column}
+#lightbox.open{display:flex}
+#lightbox img{max-width:96vw;max-height:88vh;border-radius:8px}
+#lightbox .cap{color:var(--ivory);margin-top:12px;font-style:italic}
+#lightbox button{position:absolute;top:14px;background:none;border:0;color:var(--ivory);font-size:30px;cursor:pointer}
+#lb-close{right:18px}
+#lb-prev{left:10px;top:50%}
+#lb-next{right:10px;top:50%}
+</style>
+</head>
+<body>
+<header>
+<h1>Rahul <span class="amp">&amp;</span> Shinjini</h1>
+<p>Wedding highlights · Kolkata · December 2026 · #RahulKiJini</p>
+<div class="rule"></div>
+</header>
+<nav id="nav"></nav>
+<main id="main"></main>
+<footer>
+<p>Want to see more? <a href="/view/">Browse all photos by event</a> · <a href="/photos/">Find your photos</a></p>
+</footer>
+<div id="lightbox">
+<button id="lb-close" aria-label="Close">&times;</button>
+<button id="lb-prev" aria-label="Previous">&#8249;</button>
+<img id="lb-img" alt="">
+<div class="cap" id="lb-cap"></div>
+<button id="lb-next" aria-label="Next">&#8250;</button>
+</div>
+<script>
+// Photos are Google Drive file IDs (anyone-with-link). Add IDs per section.
+const SECTIONS = [
+  { id: "mehendi",  title: "Mehendi",       tag: "Henna",               photos: [] },
+  { id: "sangeet",  title: "Sangeet",       tag: "Dance the night away", photos: [] },
+  { id: "haldi",    title: "Haldi Carnival", tag: "Pre-wedding glow",    photos: [] },
+  { id: "baraat",   title: "Baraat",        tag: "Wedding procession",   photos: [] },
+  { id: "varmala",  title: "Varmala",       tag: "Garland exchange",     photos: [] },
+  { id: "shaadi",   title: "Shaadi",        tag: "The wedding",          photos: [] },
+];
+const thumb = id => `https://lh3.googleusercontent.com/d/${id}=w800`;
+const full  = id => `https://lh3.googleusercontent.com/d/${id}=w2000`;
+const nav = document.getElementById('nav');
+const main = document.getElementById('main');
+let flat = [];
+SECTIONS.forEach(s => {
+  const a = document.createElement('a');
+  a.href = '#' + s.id; a.textContent = s.title;
+  nav.appendChild(a);
+  const sec = document.createElement('section');
+  sec.id = s.id;
+  sec.innerHTML = `<h2>${s.title}</h2><div class="tag">${s.tag}</div>`;
+  if (!s.photos.length) {
+    sec.innerHTML += `<div class="empty">Photos coming soon</div>`;
+  } else {
+    const grid = document.createElement('div');
+    grid.className = 'grid';
+    s.photos.forEach(id => {
+      const idx = flat.length;
+      flat.push({ id, cap: `${s.title} — ${s.tag}` });
+      const fig = document.createElement('figure');
+      fig.innerHTML = `<img loading="lazy" src="${thumb(id)}" alt="${s.title}">`;
+      fig.onclick = () => openLb(idx);
+      grid.appendChild(fig);
+    });
+    sec.appendChild(grid);
+  }
+  main.appendChild(sec);
+});
+let cur = 0;
+const lb = document.getElementById('lightbox');
+const lbImg = document.getElementById('lb-img');
+const lbCap = document.getElementById('lb-cap');
+function openLb(i){ cur = i; show(); lb.classList.add('open'); }
+function show(){ lbImg.src = full(flat[cur].id); lbCap.textContent = flat[cur].cap; }
+function step(d){ cur = (cur + d + flat.length) % flat.length; show(); }
+document.getElementById('lb-close').onclick = () => lb.classList.remove('open');
+document.getElementById('lb-prev').onclick = e => { e.stopPropagation(); step(-1); };
+document.getElementById('lb-next').onclick = e => { e.stopPropagation(); step(1); };
+lb.onclick = e => { if (e.target === lb) lb.classList.remove('open'); };
+document.addEventListener('keydown', e => {
+  if (!lb.classList.contains('open')) return;
+  if (e.key === 'Escape') lb.classList.remove('open');
+  if (e.key === 'ArrowLeft') step(-1);
+  if (e.key === 'ArrowRight') step(1);
+});
+</script>
+</body>
+</html>
