@@ -108,6 +108,7 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:0 16px 34px;f
   <div id="lb-bar">
     <span id="lb-name"></span><span id="lb-pos"></span>
     <a id="lb-star" href="#" style="cursor:pointer">☆ Star</a>
+    <a id="lb-landscape" href="#" hidden>⛶ Landscape</a>
     <a id="lb-download" href="#" target="_blank" rel="noopener">Download original</a>
     <a id="lb-drive" href="#" target="_blank" rel="noopener">Open in Drive</a>
   </div>
@@ -398,6 +399,7 @@ function showLB(){
   $('lb-download').textContent=(m[2]==='p'&&navigator.share&&matchMedia('(pointer:coarse)').matches)
     ?'Save to Photos':'Download original';
   prefetchOriginal(m);
+  $('lb-landscape').hidden=m[2]!=='v';
   $('lb-drive').href=`https://drive.google.com/file/d/${m[0]}/view`;
 }
 const step=d=>{lbIdx=(lbIdx+d+visible.length)%visible.length;showLB();};
@@ -428,6 +430,14 @@ $('lb-download').onclick=async e=>{
   btn.textContent=f?'Tap again to save':'Download original';
   if(!f)window.open(btn.href,'_blank');
 };
+$('lb-landscape').onclick=async e=>{e.preventDefault();
+  const frame=$('lb-frame');
+  try{await frame.requestFullscreen();}catch(err){}
+  try{await screen.orientation.lock('landscape');}catch(err){}
+};
+document.addEventListener('fullscreenchange',()=>{
+  if(!document.fullscreenElement&&screen.orientation&&screen.orientation.unlock)screen.orientation.unlock();
+});
 $('lb-star').onclick=e=>{e.preventDefault();toggleStar(visible[lbIdx]);};
 $('lb-prev').onclick=()=>step(-1);
 $('lb-next').onclick=()=>step(1);
